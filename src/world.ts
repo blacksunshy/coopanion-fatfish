@@ -634,7 +634,11 @@ export class FatfishWorld implements World {
     const rawSay = (globalThis as { __cooPetSayRaw?: (text: string) => boolean }).__cooPetSayRaw;
     if (rawSay) {
       if (frame.t === 'reply') {
-        if (frame.text.trim()) rawSay(frame.text);
+        const t = frame.text.trim();
+        if (t) {
+          this.host?.log.info(`fatfish mouth-only reply (len=${t.length}): ${t.slice(0, 120)}`);
+          rawSay(t);
+        }
       } else if (frame.t === 'approval') {
         rawSay(`[DSH] 等你批准 ${frame.name}`);
       } else if (frame.t === 'question') {
@@ -674,8 +678,7 @@ export class FatfishWorld implements World {
         push(`[DSH] 第 ${frame.turn} 轮结束（${frame.reason}）。`, { kind: 'turn-end', turn: frame.turn, reason: frame.reason });
         return;
       case 'reply': {
-        const text = frame.text.length > RELAY_MAX ? `${frame.text.slice(0, RELAY_MAX)}…` : frame.text;
-        push(`[DSH] 回复：${text}`, { kind: 'reply', turn: frame.turn });
+        push(`[DSH] 回复：${frame.text}`, { kind: 'reply', turn: frame.turn });
         return;
       }
       case 'tool':
@@ -726,6 +729,9 @@ export class FatfishWorld implements World {
    */
   private async maybeHandover(turn: number, used?: number, size?: number): Promise<void> {
     if (this.handoverStarted) return;
+    // The bridge can stay glued to one conversation forever when the person wants it that way.
+    // Everything below is gated on the `autoHandover` switch.
+    if (this.opts.cfg.autoHandover === false) return;
     // One session hands over at most once — even if the Host's auto-follow yanks us back into it
     // after we had already spawned a replacement. Without this, a session that already turned 480+
     // can hand over every subsequent turn-end once the boolean reset (issue #20).
@@ -900,7 +906,7 @@ export class FatfishWorld implements World {
         : '[DSH] DSH 回复：'
       : `[DSH] 第 ${turn} 轮结束（${reason}）。`;
     const parts = [head];
-    if (reply) parts.push(`回复：${reply.length > RELAY_MAX ? `${reply.slice(0, RELAY_MAX)}…` : reply}`);
+    if (reply) parts.push(`回复：${reply}`);
     if (tools > 0) parts.push(`本轮调用 ${tools} 次工具。`);
     this.pushNotice(parts.join(' '), { kind: alone ? 'reply' : 'turn-end', turn, reason, tools });
   }

@@ -1,6 +1,13 @@
 # 更新说明
 
-## 0.6.32 — 未发布
+## 0.6.33 — 未发布
+
+- **可禁用自动新建 DSH 会话**：设置里新增「自动新建 DSH 会话」开关（默认开），关掉后 fatfish 永远钉在当前 DSH 会话，上下文满了或 400 回合都不会 handover。适合想让 DSH 在一个会话里一直跑到底的人。内部实现是 maybeHandover() 开头加 if (!autoHandover) return;，其它逻辑原封不动，开着时保持老行为
+- **修掉一条遗留的调试日志**：0.6.31 临时加的 host.log.info(fatfish onFrame ...) 忘了删，它会让每个 DSH 帧都多打一行没用的 textLen/textHead
+- 顺手把 config.ts 的 ttsEnabled 默认值从 git restore 恢复的 true 改回 0.6.30 设定的 false
+- 无协议改动，兼容 connector 任意 0.2.x
+- 测试：tsc --noEmit 通过；vitest 121 passed（新增 "autoHandover 关了就算 480 回合也不 handover"）
+## 0.6.32 — 已发布（GitHub Release）
 
 - **每条 DSH 会话只交接一次（issue [#20](https://github.com/blacksunshy/coopanion-fatfish/issues/20)）**：之前只有一个布尔位 `handoverStarted` 做守卫——交接成功后它会被 `sendHandoverSeed()` 结尾清掉（为了让新会话以后可以交接）。但 Host 的 auto-follow 可能把 session 又拉回老会话，此时老会话 id 上一回合刚 handover 过、turn 数还 ≥ 400、守卫又被清了——下一回合结束再次 handover，于是每回合新建一个 DSH 会话。现在加了一个 `Set<string>` 存"已交接过的 session id"，每次 `maybeHandover()` 开头先查本 session 是否在集合里，在就直接 return；只有 `newSession()` 成功时才把**离开的** session id 加进去。这样即使被 auto-follow 拉回去，也不会对同一条老会话二次交接
 - 无协议改动，兼容 connector 任意 0.2.x

@@ -96,6 +96,9 @@ export interface FatfishText {
     /** The switch that lets the pet answer DSH approvals and question cards. */
     answerForMe: string;
     answerForMeHint: string;
+    /** When false the bridge stays glued to one conversation, never handovers. */
+    autoHandover: string;
+    autoHandoverHint: string;
     // the voice group
     voiceTitle: string;
     ttsEnabled: string;

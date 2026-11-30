@@ -68,6 +68,8 @@ export const zh: FatfishText = {
     askRemindHint: 'DSH 弹选择框时只念一句固定的「请选择」，0/10/60/120 秒各一次、选中即停；不叫醒桌面 AI（省 token）。默认关闭',
     answerForMe: '替人物点 DSH 的选项与批准',
     answerForMeHint: 'DSH 要批准或弹选择框时，把选项交给 Coo：人物表态后由它点「允许一次 / 拒绝」，或选中某一项。需要 DSH 侧插件 ≥ 0.2.20。默认关闭（关闭时只提醒、不代点）',
+    autoHandover: '自动新建 DSH 会话',
+    autoHandoverHint: '上下文满了或 400 回合后自动开新 DSH 会话并转过去；关掉就永远钉在当前会话。默认开',
     voiceTitle: '语音朗读',
     ttsEnabled: '朗读桌宠的话',
     ttsEnabledHint: '用本扩展自己的语音把气泡里的整句话读出来，提问的选项一并读出。默认关闭；它和软件设置里的「念出气泡文字」（逐字音节）是两个独立开关，两个都开会叠音',

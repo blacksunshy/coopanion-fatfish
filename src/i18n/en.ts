@@ -68,6 +68,8 @@ export const en: FatfishText = {
     askRemindHint: 'When DSH shows a question, speak a fixed please-choose line (0 / 10 / 60 / 120 seconds, stopped once answered) instead of waking the bot, saving tokens. Off by default',
     answerForMe: "Click DSH's prompts for the person",
     answerForMeHint: 'When DSH needs an approval or shows choices, offer them to Coo so it can click allow once / reject, or pick an option, after the person has said what they want. Needs Host plugin >= 0.2.20. Off by default — when off it only reminds and never clicks',
+    autoHandover: 'Auto-create DSH conversations',
+    autoHandoverHint: 'Opens a fresh DSH conversation and hands over when context fills or turns hit 400. Off means stay glued to one conversation forever. On by default.',
     voiceTitle: 'Voice',
     ttsEnabled: "Speak the pet's replies",
     ttsEnabledHint: 'Reads the bubble lines aloud with this pack\'s own full-sentence voice, question choices included. Off by default; it is a separate switch from the app\'s per-character "read bubbles aloud", and both on plays two voices at once',

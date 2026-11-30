@@ -150,12 +150,15 @@ export interface FatfishConfigSection {
    * approval grants a permission on the person's behalf, so it must be their switch, not ours.
    */
   answerForMe: boolean;
-  // ---- the voice half ----
   /**
-   * Reads the pet's replies aloud with this pack's own voice. Off by default: the app already has
-   * a bubble-reading switch of its own, and a pack that adds a second voice unasked is the one
-   * people blame when two sounds overlap.
+   * When true (the default) the bridge hands over to a fresh DSH conversation when the current
+   * one nears its turn or token ceiling. A handover creates a new conversation and drops a seed
+   * line into it, which people who want a single conversation forever find both wasteful and
+   * noisy. Flip to false to keep the bridge glued to one conversation for its entire life.
    */
+  autoHandover: boolean;
+  // ---- the voice half ----
+  /** Reads the pet's replies aloud. */
   ttsEnabled: boolean;
   /** Which engine synthesises the speech: `edge` (default) or `http` (a server of the person's own). */
   engine: VoiceEngine;
@@ -201,6 +204,7 @@ export const FATFISH_DEFAULTS: FatfishConfigSection = {
   notify: 'results',
   askRemind: false,
   answerForMe: false,
+  autoHandover: true,
   ttsEnabled: false,
   engine: 'edge',
   httpUrl: '',
@@ -298,6 +302,7 @@ export function fatfishConfigGroups(language: Language = 'zh'): ConfigGroup[] {
           [at('notify')]: { type: 'string', title: t.notify, description: t.notifyHint, 'x-options': NOTIFY_OPTIONS_KIND, 'x-hot': true },
           [at('askRemind')]: { type: 'boolean', title: t.askRemind, description: t.askRemindHint, 'x-hot': true },
           [at('answerForMe')]: { type: 'boolean', title: t.answerForMe, description: t.answerForMeHint, 'x-hot': true },
+          [at('autoHandover')]: { type: 'boolean', title: t.autoHandover, description: t.autoHandoverHint, 'x-hot': true },
         },
       },
     },

@@ -512,7 +512,11 @@ export class DshClient {
     });
     socket.on('message', (data, isBinary) => {
       if (isBinary) return;
-      const frame = parseHostFrame(data.toString());
+      const raw = data.toString();
+      if (raw.includes('"reply"') || raw.includes('"turn-end"') || raw.includes('"turn-start"')) {
+        this.opts.log('info', `FATFISH RAW WS: ${raw.slice(0, 500)}`);
+      }
+      const frame = parseHostFrame(raw);
       if (!frame) return;
       if (frame.t === 'ready') {
         if (frame.v !== PROTOCOL_VERSION) {

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EventEnvelope } from 'cortico/core/types.ts';
+import { FATFISH_DEFAULTS } from '../src/config.ts';
 import { FatfishWorld } from '../src/world.ts';
 import { FakeHost } from './helpers/fake-host.ts';
 
@@ -790,6 +791,22 @@ describe('handing over to a fresh conversation', () => {
     (world as unknown as { handoverStarted: boolean }).handoverStarted = false;
     await handover(world, 481, undefined, undefined);
     expect(made).toEqual(['new']);  // still one; no second handover for session-A
+  });
+
+  it('stays on one conversation when autoHandover is off', async () => {
+    // The switch disables the overflow check entirely — even at 480 turns with no token figure,
+    // maybeHandover must return without creating a new session.
+    const world = new FatfishWorld({ cfg: { ...FATFISH_DEFAULTS, autoHandover: false, discover: false } as never });
+    const made: string[] = [];
+    (world as unknown as { client: unknown }).client = {
+      newSession: async () => { made.push('new'); return { ok: true, session: 'session-new' }; },
+      pick: async () => null,
+      say: async () => ({ ok: true }),
+    };
+    (world as unknown as { session: string }).session = 'session-old';
+    const handoverOnce = handover(world, 480, undefined, undefined);
+    await handoverOnce;
+    expect(made).toEqual([]);  // no new session, even at 480 turns
   });
 });
 
