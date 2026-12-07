@@ -1,6 +1,13 @@
 # 更新说明
 
-## 0.6.33 — 未发布
+## 0.6.34 — 未发布
+
+- **修复「肥鱼说完最后几个字被截断」**（discussion [#19](https://github.com/Pal-AI-Lab/cortico-extensions/discussions/19)）：句子流水线（sentencePipelineEnabled）开启时，当前句在播放的同时下一句已经在合成；而 Edge 合成 toFile() 永远写到同一个「音频目录/audio.mp3」，于是下一句的合成会覆盖正在播放的当前句文件——当前句尾部被截断或替换成下一句开头，表现就是「最后几个字几乎必然没了」。现在每段 Edge 语音各自用 mkdtemp 建一个独立子目录（clip-XXXX/audio.mp3），prepare 与 play 再也不共用文件；播放/丢弃时会连同该子目录一起清理
+- 顺带修好一个相关竞态：合成 45 秒超时被丢弃时，旧代码按路径 rm 回收，可能误删紧接着新一句正在写的同名文件；独立目录后只回收自己那一段
+- 无协议改动，兼容 connector 任意 0.2.x
+- 测试：tsc --noEmit 通过；vitest 122 passed（新增「两段同时 prepare 得到不同文件」回归测试）
+
+## 0.6.33 — 已发布（npm）
 
 - **可禁用自动新建 DSH 会话**：设置里新增「自动新建 DSH 会话」开关（默认开），关掉后 fatfish 永远钉在当前 DSH 会话，上下文满了或 400 回合都不会 handover。适合想让 DSH 在一个会话里一直跑到底的人。内部实现是 maybeHandover() 开头加 if (!autoHandover) return;，其它逻辑原封不动，开着时保持老行为
 - **修掉一条遗留的调试日志**：0.6.31 临时加的 host.log.info(fatfish onFrame ...) 忘了删，它会让每个 DSH 帧都多打一行没用的 textLen/textHead

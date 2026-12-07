@@ -51,6 +51,13 @@ const MIN_AUDIO_BYTES = 1000;
 export interface PreparedClip {
   /** The temp file the clip was staged in. */
   clip: string;
+  /**
+   * The private temp directory the clip was synthesised in, when it has one. Edge synthesis writes
+   * a fixed `audio.mp3`, so each clip gets its own directory: the sentence pipeline prepares the
+   * next clip while this one still plays, and a shared file name would have the next synthesis
+   * overwrite (and truncate) the clip already on the speaker.
+   */
+  dir?: string;
 }
 
 /** The shortest piece the pipeline gives its own clip; a shorter fragment rides with a neighbour. */
@@ -217,8 +224,7 @@ export class Speaker {
    */
   async prepare(text: string, opts: SpeakOptions, log: (line: string) => void, engine: TtsEngineConfig = DEFAULT_ENGINE): Promise<PreparedClip | null> {
     if (Date.now() - this.failedAt < COOLDOWN_MS) return null;
-    const clip = await this.synthesiseWithinDeadline(text, opts, log, engine);
-    return clip ? { clip } : null;
+    return this.synthesiseWithinDeadline(text, opts, log, engine);
   }
 
   /**
@@ -231,7 +237,7 @@ export class Speaker {
     opts: SpeakOptions,
     log: (line: string) => void,
     engine: TtsEngineConfig,
-  ): Promise<string | null> {
+  ): Promise<PreparedClip | null> {
     const work = this.synthesise(text, opts, log, engine);
     let timer: NodeJS.Timeout | null = null;
     const deadline = new Promise<'deadline'>((done) => {
@@ -244,7 +250,7 @@ export class Speaker {
     log(`TTS synthesis still running after ${this.synthesisDeadlineMs} ms; dropping the line and its socket`);
     this.release();
     // The abandoned attempt may still produce a clip; it must not litter the stage directory.
-    void work.then((clip) => (clip ? rm(clip, { force: true }) : undefined)).catch(() => {});
+    void work.then((prepared) => (prepared ? this.removeClip(prepared) : undefined)).catch(() => {});
     return null;
   }
 
@@ -258,13 +264,19 @@ export class Speaker {
       await this.play(prepared.clip, log);
       return true;
     } finally {
-      await rm(prepared.clip, { force: true });
+      await this.removeClip(prepared);
     }
   }
 
   /** Drops a clip that will never be played (a hush landed while it was being synthesised). */
   async discard(prepared: PreparedClip): Promise<void> {
-    await rm(prepared.clip, { force: true });
+    await this.removeClip(prepared);
+  }
+
+  /** Removes a prepared clip; an Edge clip takes its private staging directory with it. */
+  private async removeClip(prepared: PreparedClip): Promise<void> {
+    if (prepared.dir) await rm(prepared.dir, { recursive: true, force: true }).catch(() => {});
+    else await rm(prepared.clip, { force: true }).catch(() => {});
   }
 
   /** Stops the clip in play, if any. */
@@ -305,13 +317,13 @@ export class Speaker {
     opts: SpeakOptions,
     log: (line: string) => void,
     engine: TtsEngineConfig,
-  ): Promise<string | null> {
+  ): Promise<PreparedClip | null> {
     if (engine.engine === 'http') {
       try {
         this.stage ??= await mkdtemp(join(tmpdir(), 'coopanion-tts-'));
         const clip = await synthesiseHttp(text, engine, opts.voice, this.stage);
         log(`TTS http engine: ${text.length} chars -> ${clip}`);
-        return clip;
+        return { clip };
       } catch (err) {
         const reason = (err as Error).message;
         if (engine.fallbackEdge === false) {
@@ -326,7 +338,7 @@ export class Speaker {
   }
 
   /** One mp3 out of one line; the WebSocket is kept across lines and re-inited only when the voice settings change. */
-  private async synthesiseEdge(text: string, opts: SpeakOptions, log: (line: string) => void): Promise<string | null> {
+  private async synthesiseEdge(text: string, opts: SpeakOptions, log: (line: string) => void): Promise<PreparedClip | null> {
     const key = [opts.voice, opts.rate, opts.volume, opts.pitch].join('|');
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       try {
@@ -336,12 +348,16 @@ export class Speaker {
           this.metadataKey = key;
         }
         this.stage ??= await mkdtemp(join(tmpdir(), 'coopanion-tts-'));
-        const { audioFilePath } = await this.tts.toFile(this.stage, text, {
+        // Each clip gets its own directory: `toFile` always writes `audio.mp3`, and the sentence
+        // pipeline synthesises the next sentence while the current one is still being played. A
+        // shared file name let that next synthesis truncate the clip already on the speaker.
+        const dir = await mkdtemp(join(this.stage, 'clip-'));
+        const { audioFilePath } = await this.tts.toFile(dir, text, {
           rate: opts.rate,
           volume: opts.volume,
           pitch: opts.pitch,
         });
-        return audioFilePath;
+        return { clip: audioFilePath, dir };
       } catch (err) {
         // A connection that timed out or dropped is not reused: the retry gets a new socket, so a
         // lost first connection costs one more try instead of silence until the World restarts.

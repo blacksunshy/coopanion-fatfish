@@ -7,11 +7,12 @@
  */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FATFISH_DEFAULTS, resolveEngine, SPEED_RANGE, TIMEOUT_RANGE } from '../src/config.ts';
+import { MsEdgeTTS } from '../src/vendor/msedge-tts/index.ts';
 import {
   DEFAULT_ENGINE,
   Speaker,
@@ -280,5 +281,35 @@ describe('a synthesis that stops answering', () => {
     const started = Date.now();
     await expect(speaker.prepare('这一句永远不会合成', OPTIONS, () => {}, DEFAULT_ENGINE)).resolves.toBeNull();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('Edge clips stage in their own directory', () => {
+  it('gives two clips prepared at once distinct files, so the next never truncates the one playing', async () => {
+    // The sentence pipeline prepares the next sentence while the current clip still plays. Edge's
+    // `toFile` writes a fixed `audio.mp3`, so a shared directory let the second synthesis overwrite
+    // the file already on the speaker — the reported "last few characters cut off". Each clip now
+    // gets its own directory, so the two never collide.
+    vi.spyOn(MsEdgeTTS.prototype, 'setMetadata').mockResolvedValue(undefined);
+    let n = 0;
+    vi.spyOn(MsEdgeTTS.prototype, 'toFile').mockImplementation(async (dir: string) => {
+      const audioFilePath = join(dir, 'audio.mp3');
+      await writeFile(audioFilePath, Buffer.alloc(2048, ++n));
+      return { audioFilePath, metadataFilePath: null, requestId: `r${n}` };
+    });
+
+    const speaker = new Speaker();
+    (speaker as unknown as { stage: string | null }).stage = await newStage();
+    const [a, b] = await Promise.all([
+      speaker.prepare('第一句', OPTIONS, () => {}, DEFAULT_ENGINE),
+      speaker.prepare('第二句', OPTIONS, () => {}, DEFAULT_ENGINE),
+    ]);
+
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    expect(a!.dir).toBeTruthy();
+    expect(a!.dir).not.toBe(b!.dir);
+    expect(a!.clip).not.toBe(b!.clip);
+    await expect(readFile(a!.clip)).resolves.toHaveLength(2048);
   });
 });
