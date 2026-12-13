@@ -83,4 +83,14 @@ describe('discoverBridge', () => {
 
     await expect(discoverBridge({ version: 1, from: port, to: port + 5000, shouldStop: () => true })).resolves.toBeNull();
   });
+
+  it('reports the port of a bridge that answers 401, so the caller can say "update the connector"', async () => {
+    const { port } = await serving(401, { error: 'unauthorized' });
+    const seen: number[] = [];
+
+    await expect(
+      discoverBridge({ version: 1, from: port, to: port, onAuthRequired: (p) => seen.push(p) }),
+    ).resolves.toBeNull();
+    expect(seen).toEqual([port]);
+  });
 });

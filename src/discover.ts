@@ -40,6 +40,13 @@ export interface DiscoverOptions {
   timeoutMs?: number;
   /** Polled between ports so a World that stopped mid-sweep stops sweeping. */
   shouldStop?: () => boolean;
+  /**
+   * Called when a probed port answers `/coopanion/status` with 401/403 instead of the bridge
+   * payload. That means the port *is* a coopanion bridge whose Host now requires auth it does not
+   * grant to loopback callers — i.e. an outdated connector on a newer DSH (issue #21). Reporting it
+   * turns "discovery found nothing" into an actionable "update coopanion-connector-dsh".
+   */
+  onAuthRequired?: (port: number) => void;
 }
 
 /**
@@ -94,12 +101,19 @@ function reachable(port: number, timeoutMs: number): Promise<boolean> {
 }
 
 /** The Host's own words at this port, or null when the port belongs to something else. */
-async function identify(port: number, version: number, timeoutMs: number): Promise<BridgeStatus | null> {
+async function identify(port: number, version: number, timeoutMs: number, onAuthRequired?: (port: number) => void): Promise<BridgeStatus | null> {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/coopanion/status`, {
       signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     });
+    if (res.status === 401 || res.status === 403) {
+      // A coopanion bridge that the Host refuses to answer without auth — newest DSH defaults every
+      // route to `required`, and an older connector declares nothing (issue #21). Tell the caller so
+      // it can say "update the connector" instead of "no bridge found".
+      onAuthRequired?.(port);
+      return null;
+    }
     if (!res.ok) return null;
     const body = (await res.json()) as { ok?: unknown; v?: unknown; session?: unknown };
     if (body?.ok !== true || body?.v !== version) return null;
@@ -141,6 +155,6 @@ export async function discoverBridge(opts: DiscoverOptions): Promise<BridgeStatu
   // A live port is not necessarily ours: DSH's own Chromium child listens on a handful of them.
   // Asking them all at once keeps the answer bounded by one timeout rather than one per port.
   candidates.sort((a, b) => a - b);
-  const identified = await Promise.all(candidates.map((port) => identify(port, opts.version, timeoutMs)));
+  const identified = await Promise.all(candidates.map((port) => identify(port, opts.version, timeoutMs, opts.onAuthRequired)));
   return identified.find((found): found is BridgeStatus => found !== null) ?? null;
 }

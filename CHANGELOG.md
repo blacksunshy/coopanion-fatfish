@@ -1,6 +1,13 @@
 # 更新说明
 
-## 0.6.34 — 未发布
+## 0.6.35 — 未发布
+
+- **端口发现能识别 401，并给出可执行的提示**（配合 connector issue [#21](https://github.com/blacksunshy/coopanion-connector-dsh/issues/21)）：DSH 0.3.0 起 Host 默认要求鉴权，若是**旧版 connector + 新版 DSH**，`GET /coopanion/status` 会返回 401，而旧逻辑把它当成"这里不是桥"直接跳过，用户只看到"找不到 DSH"却不知道原因。现在 `discoverBridge()` 遇到 401/403 会通过 `onAuthRequired` 回调把端口报出来，World 打一行 `DSH bridge on 127.0.0.1:<port> answered 401/403; update coopanion-connector-dsh to 0.2.29+`，一眼就知道该升级 connector
+- 升级 connector 到 **0.2.29**（把 Host 本机路由显式声明 `anonymous`）后，发现与连接都恢复正常；这条只是为了在"还没升级 connector"时把原因说清楚，不改协议
+- 无协议改动，兼容 connector 任意 0.2.x
+- 测试：`tsc --noEmit` 通过；`vitest` 123 passed（新增「401 端口会被 onAuthRequired 报出」回归测试）
+
+## 0.6.34 — 已发布（npm）
 
 - **修复「肥鱼说完最后几个字被截断」**（discussion [#19](https://github.com/Pal-AI-Lab/cortico-extensions/discussions/19)）：句子流水线（sentencePipelineEnabled）开启时，当前句在播放的同时下一句已经在合成；而 Edge 合成 toFile() 永远写到同一个「音频目录/audio.mp3」，于是下一句的合成会覆盖正在播放的当前句文件——当前句尾部被截断或替换成下一句开头，表现就是「最后几个字几乎必然没了」。现在每段 Edge 语音各自用 mkdtemp 建一个独立子目录（clip-XXXX/audio.mp3），prepare 与 play 再也不共用文件；播放/丢弃时会连同该子目录一起清理
 - 顺带修好一个相关竞态：合成 45 秒超时被丢弃时，旧代码按路径 rm 回收，可能误删紧接着新一句正在写的同名文件；独立目录后只回收自己那一段

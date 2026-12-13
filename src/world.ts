@@ -261,7 +261,20 @@ export class FatfishWorld implements World {
     this.discovering = true;
     let found = false;
     try {
-      const hit = await discoverBridge({ version: PROTOCOL_VERSION, shouldStop: () => !this.running });
+      const authFlag: { port: number | null } = { port: null };
+      const hit = await discoverBridge({
+        version: PROTOCOL_VERSION,
+        shouldStop: () => !this.running,
+        onAuthRequired: (port) => { authFlag.port = port; },
+      });
+      if (authFlag.port !== null) {
+        // The port is a coopanion bridge, but its Host now demands auth it will not grant to a
+        // loopback peer — an outdated connector on a newer DSH (issue #21). Say so, so the user
+        // upgrades the connector instead of wondering why the pet cannot find DSH.
+        host.log.info(
+          `DSH bridge on 127.0.0.1:${authFlag.port} answered 401/403; update coopanion-connector-dsh to 0.2.29+ for this DSH version`,
+        );
+      }
       if (!hit || !this.running || this.connected) return;
       found = true;
       this.rememberPort(hit.port);
