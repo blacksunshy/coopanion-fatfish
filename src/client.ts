@@ -48,7 +48,7 @@ export type HostFrame =
   | { t: 'turn-end'; turn: number; reason: string; used?: number; size?: number }
   | { t: 'reply'; turn: number; text: string }
   | { t: 'tool'; name: string; detail: string }
-  | { t: 'approval'; name: string; reason: string }
+  | { t: 'approval'; name: string; reason: string; session?: string }
   | { t: 'question'; text: string; callId?: string }
   /** The question above was answered, skipped or timed out; stop any reminder. */
   | { t: 'question-end'; callId: string }
@@ -764,7 +764,7 @@ export function parseHostFrame(raw: string): HostFrame | null {
     }
     case 'approval': {
       const name = str('name');
-      return name === null ? null : { t: 'approval', name, reason: str('reason') ?? '' };
+      return name === null ? null : { t: 'approval', name, reason: str('reason') ?? '', session: str('session') ?? undefined };
     }
     case 'question': {
       const text = str('text');

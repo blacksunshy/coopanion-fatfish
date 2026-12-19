@@ -131,6 +131,7 @@ export const zh: FatfishText = {
     workspacesEmpty: 'DSH 里还没有工作区。',
     workspacesFailed: '没能读到工作区列表：{reason}',
     newSessionFailed: '没能新建会话：{reason}',
+    newSessionSwitchFailed: '会话 {session} 已建好，但没能把它设为说话目标：{reason}。之后的话仍会送到原来的会话；要送过去请用 dsh_pick_session。',
     answerNonePending: '现在没有等你决定的 DSH 请求。',
     answerPickOne: '同时有多个待决定的请求，请指定 id：{ids}。',
     answerNoSuchRequest: '没有 id 为 {id} 的待决定请求（可能已超时，或在 DSH 里被处理了）。',

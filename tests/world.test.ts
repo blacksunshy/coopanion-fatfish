@@ -391,6 +391,7 @@ describe('a conversation the bot starts in a named workspace', () => {
   it('carries the workspace request and reports where it landed', async () => {
     const { world, fromPet } = await withHost((socket, frame) => {
       if (frame.t === 'new') socket.send(JSON.stringify({ t: 'created', id: frame.id, session: 'session-10', workspace: '/w/fish' }));
+      if (frame.t === 'pick') socket.send(JSON.stringify({ t: 'picked', session: 'session-10' }));
     });
     const tool = world.tools().find((t) => t.name === 'dsh_new_session')!;
     const receipt = await tool.handler({ workspace: '/w/fish' }, {} as never);
@@ -402,10 +403,32 @@ describe('a conversation the bot starts in a named workspace', () => {
   it('says the workspace could not be confirmed when the Host does not report it', async () => {
     const { world } = await withHost((socket, frame) => {
       if (frame.t === 'new') socket.send(JSON.stringify({ t: 'created', id: frame.id, session: 'session-10' }));
+      if (frame.t === 'pick') socket.send(JSON.stringify({ t: 'picked', session: 'session-10' }));
     });
     const tool = world.tools().find((t) => t.name === 'dsh_new_session')!;
     expect(await tool.handler({ workspace: '/w/fish' }, {} as never))
       .toBe('会话 session-10 建好了，但这个版本的 DSH 插件不回报工作区，无法确认它建在你指定的地方。');
+  });
+
+  it('makes the new session the target of the next line, even over an older pin (issue #24)', async () => {
+    const { world, fromPet } = await withHost((socket, frame) => {
+      if (frame.t === 'new') socket.send(JSON.stringify({ t: 'created', id: frame.id, session: 'session-new' }));
+      if (frame.t === 'pick') socket.send(JSON.stringify({ t: 'picked', session: frame.session }));
+      if (frame.t === 'say') socket.send(JSON.stringify({ t: 'accepted', id: frame.id, session: frame.session ?? 'session-old' }));
+    });
+    await world.tools().find((t) => t.name === 'dsh_pick_session')!.handler({ session: 'session-old' }, {} as never);
+    await world.tools().find((t) => t.name === 'dsh_new_session')!.handler({}, {} as never);
+    await world.tools().find((t) => t.name === 'dsh_send')!.handler({ text: '第一句' }, {} as never);
+    expect(fromPet.filter((f) => f.t === 'say').at(-1)).toMatchObject({ session: 'session-new' });
+  });
+
+  it('admits it when the new session could not be made the target', async () => {
+    const { world } = await withHost((socket, frame) => {
+      if (frame.t === 'new') socket.send(JSON.stringify({ t: 'created', id: frame.id, session: 'session-new' }));
+      if (frame.t === 'pick') socket.send(JSON.stringify({ t: 'refused', reason: 'no such open conversation' }));
+    });
+    const receipt = await world.tools().find((t) => t.name === 'dsh_new_session')!.handler({}, {} as never);
+    expect(receipt).toContain('没能把它设为说话目标');
   });
 
   it('lists the workspaces the Host offers', async () => {

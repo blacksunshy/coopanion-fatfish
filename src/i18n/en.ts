@@ -131,6 +131,7 @@ export const en: FatfishText = {
     workspacesEmpty: 'DSH has no workspaces yet.',
     workspacesFailed: 'Could not read the workspace list: {reason}',
     newSessionFailed: 'Could not start a session: {reason}',
+    newSessionSwitchFailed: 'Session {session} was created, but it could not be made the target: {reason}. Lines still go to the previous conversation; use dsh_pick_session to move them.',
     answerNonePending: 'No DSH request is waiting for a decision right now.',
     answerPickOne: 'More than one request is waiting; name the id: {ids}.',
     answerNoSuchRequest: 'No pending request has id {id} (it may have expired or been handled in DSH).',

@@ -1,6 +1,13 @@
 # 更新说明
 
-## 0.6.35 — 未发布
+## 0.6.36 — 未发布
+
+- **修复「新建会话后第一句仍落到旧会话」**（issue [#24](https://github.com/blacksunshy/coopanion-fatfish/issues/24)）：`dsh_new_session` 以前成功后直接清掉 pin 并承诺「之后的话都会送到那里」，但 Host 的 `new` 并不会把 owner 移到新会话，于是下一条不带 `session` 的 `say` 仍落回此前 pinned 的旧会话。现在成功后先 `pinnedSession = 新 id` 再 `await client.pick(新 id)`，Host 确认切换后才承诺落点；切换被拒则如实回「已建好但没能设为说话目标……请用 dsh_pick_session」
+- **审批通知带会话标识**（配合 connector 0.2.32 / issue [#23](https://github.com/blacksunshy/coopanion-connector-dsh/issues/23)）：`approval` 帧新增可选 `session`，通知文案追加「（会话 xxxxxxxx）」，多个会话同时等审批时能分清是哪一条在等
+- 无破坏性协议改动：旧 connector 不带 `session` 时文案不变；兼容 connector 任意 0.2.x（建议 ≥0.2.32，才有「非 owner 会话的审批也转发」与「运行中插话」）
+- 测试：`tsc --noEmit` 通过；`vitest` 125 passed（新增「新建会话后下一句带新 session」「切换被拒时如实回报」两条回归测试）
+
+## 0.6.35 — 已发布（npm）
 
 - **端口发现能识别 401，并给出可执行的提示**（配合 connector issue [#21](https://github.com/blacksunshy/coopanion-connector-dsh/issues/21)）：DSH 0.3.0 起 Host 默认要求鉴权，若是**旧版 connector + 新版 DSH**，`GET /coopanion/status` 会返回 401，而旧逻辑把它当成"这里不是桥"直接跳过，用户只看到"找不到 DSH"却不知道原因。现在 `discoverBridge()` 遇到 401/403 会通过 `onAuthRequired` 回调把端口报出来，World 打一行 `DSH bridge on 127.0.0.1:<port> answered 401/403; update coopanion-connector-dsh to 0.2.29+`，一眼就知道该升级 connector
 - 升级 connector 到 **0.2.29**（把 Host 本机路由显式声明 `anonymous`）后，发现与连接都恢复正常；这条只是为了在"还没升级 connector"时把原因说清楚，不改协议

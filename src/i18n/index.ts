@@ -190,6 +190,8 @@ export interface FatfishText {
     workspacesFailed: string;
     /** `dsh_new_session` failed; `{reason}` is DSH's own wording. */
     newSessionFailed: string;
+    /** The session was created but the Host refused to make it the target; `{reason}` says why. */
+    newSessionSwitchFailed: string;
     /** `dsh_approve` found no approval waiting. */
     answerNonePending: string;
     /** Several prompts are pending and the call named none; `{ids}` lists them. */

@@ -721,9 +721,13 @@ export class FatfishWorld implements World {
    */
   private pushDecisionNotice(frame: Extract<HostFrame, { t: 'approval' | 'question' | 'error' }>): void {
     switch (frame.t) {
-      case 'approval':
-        this.pushNotice(`[DSH] 正在等你批准 ${frame.name}${frame.reason ? `：${frame.reason}` : ''}。`, { kind: 'approval', name: frame.name });
+      case 'approval': {
+        // A bridge on 0.2.32+ names the session, which matters now that a non-owner session's
+        // approval is forwarded too: without it two waiting conversations read as one prompt.
+        const where = frame.session ? `（会话 ${frame.session.replace(/^session-/, '').slice(0, 8)}）` : '';
+        this.pushNotice(`[DSH] 正在等你批准 ${frame.name}${frame.reason ? `：${frame.reason}` : ''}${where}。`, { kind: 'approval', name: frame.name });
         return;
+      }
       case 'question':
         this.pushNotice(`[DSH] 正在等你回答：${frame.text}`, { kind: 'question' });
         return;
@@ -1233,10 +1237,16 @@ export class FatfishWorld implements World {
           if (!outcome.ok) {
             return t.newSessionFailed.replace('{reason}', outcome.reason === 'unsent' ? t.notConnected : outcome.reason);
           }
-          // The Host binds as it creates; clearing the pin keeps a stale "hold this one" from
-          // pulling the pet back to the conversation the person just replaced.
-          this.pinnedSession = null;
+          // Creating a conversation does not move the Host's owner onto it, so clearing the pin
+          // here would send the next line straight back to the previous session. Pin and pick the
+          // new one first, and only promise the landing once the Host accepted the switch (#24).
+          this.pinnedSession = outcome.session;
           this.session = outcome.session;
+          const refusal = await this.client.pick(outcome.session);
+          if (refusal) {
+            this.pinnedSession = null;
+            return t.newSessionSwitchFailed.replace('{session}', outcome.session).replace('{reason}', refusal);
+          }
           if (!requested) return t.newSessionDone.replace('{session}', outcome.session);
           // A Host from before this field ignores the request and answers with no workspace at all:
           // report that, instead of a success the caller has no way to check.
