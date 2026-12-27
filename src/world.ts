@@ -465,6 +465,16 @@ export class FatfishWorld implements World {
   }
 
   /**
+   * Stops the line being read and drops the ones still queued; the text on the bubble is untouched.
+   * `tts_hush` and the person starting to talk both silence the voice this way.
+   */
+  private hushSpeech(): void {
+    this.speaker.hush();
+    this.speechEpoch++;
+    this.queuedSpeech = 0;
+  }
+
+  /**
    * One scan serves both halves. Both cursors start at the newest event, so only lines said after
    * this World started are picked up — a restart replays nothing and hands over nothing old.
    */
@@ -481,6 +491,10 @@ export class FatfishWorld implements World {
       this.voiceCursor = Math.max(this.voiceCursor, event.cursor);
       this.bridgeCursor = Math.max(this.bridgeCursor, event.cursor);
       if (event.type === PERSON_EVENT || event.type === SPEECH_EVENT) {
+        // The person is talking: stop reading aloud before relaying, so the voice does not keep
+        // playing into the microphone. ASR only produces this event once a sentence is settled, so
+        // it cannot silence the first moment of a hold; it only stops what is still playing.
+        if (event.type === SPEECH_EVENT) this.hushSpeech();
         this.relay(event);
         continue;
       }
@@ -1295,9 +1309,7 @@ export class FatfishWorld implements World {
         handler: async () => {
           const wasSpeaking = this.speaking;
           const wasQueued = this.queuedSpeech > 0;
-          this.speaker.hush();
-          this.speechEpoch++;
-          this.queuedSpeech = 0;
+          this.hushSpeech();
           return wasSpeaking || wasQueued ? this.t.hush.stopped : this.t.hush.nothing;
         },
       },

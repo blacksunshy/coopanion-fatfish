@@ -1,6 +1,12 @@
 # 更新说明
 
-## 0.6.36 — 未发布
+## 0.6.37 — 未发布
+
+- **人一开口就停止朗读**（issue [#25](https://github.com/blacksunshy/coopanion-fatfish/issues/25)）：`scan()` 收到人的语音事件（`desktop-pet.speech`）时先 `hush` 再转交 DSH，正在念的气泡立刻停下、排队的话也一并丢弃，不再继续灌进麦克风。打字发的消息不触发（只有开口说话才停）
+- 局限说明：按住说话「按下即静音」需要本体在键按下时广播一个跨扩展信号，当前没有这条通道（`listen` 各阶段只发给桌宠页面，`voiceFrame` 也只走页面 socket），所以本版只能做到「第一句识别落地时立刻停声」；完整方案要本体在 `setTalking` 时落一个不投递给模型的事件
+- 测试：`tsc --noEmit` 通过；`vitest` 126 passed（新增「语音事件触发 hush、打字消息不触发」回归测试）
+
+## 0.6.36 — 已发布（npm）
 
 - **修复「新建会话后第一句仍落到旧会话」**（issue [#24](https://github.com/blacksunshy/coopanion-fatfish/issues/24)）：`dsh_new_session` 以前成功后直接清掉 pin 并承诺「之后的话都会送到那里」，但 Host 的 `new` 并不会把 owner 移到新会话，于是下一条不带 `session` 的 `say` 仍落回此前 pinned 的旧会话。现在成功后先 `pinnedSession = 新 id` 再 `await client.pick(新 id)`，Host 确认切换后才承诺落点；切换被拒则如实回「已建好但没能设为说话目标……请用 dsh_pick_session」
 - **审批通知带会话标识**（配合 connector 0.2.32 / issue [#23](https://github.com/blacksunshy/coopanion-connector-dsh/issues/23)）：`approval` 帧新增可选 `session`，通知文案追加「（会话 xxxxxxxx）」，多个会话同时等审批时能分清是哪一条在等

@@ -458,6 +458,21 @@ describe('what the bot reads about DSH', () => {
 });
 
 describe('the person\'s own lines', () => {
+  it('stop the read-aloud when spoken, and a typed line leaves it alone (issue #25)', async () => {
+    const { world, host, fromPet } = await withHost();
+    let hushed = 0;
+    (world as unknown as { speaker: unknown }).speaker = {
+      hush: () => { hushed++; },
+      speak: async () => {},
+      stop: async () => {},
+    };
+    await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: new Date().toISOString(), text: '打一句', meta: { via: 'chat', text: '打一句' } } as never);
+    await until(() => fromPet.some((f) => f.t === 'say'));
+    expect(hushed).toBe(0);
+    await host.pushEvent({ type: 'desktop-pet.speech', source: 'desktop-pet', ts: new Date().toISOString(), text: '[voice] 说一句', meta: { via: 'voice', text: '说一句' } } as never);
+    await until(() => hushed > 0);
+  });
+
   it('are relayed to DSH', async () => {
     const { host, fromPet } = await withHost();
     await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: new Date().toISOString(), text: '你帮我看看', meta: { via: 'chat', text: '你帮我看看' } } as never);
